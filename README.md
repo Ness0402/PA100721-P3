@@ -1,0 +1,9 @@
+Nombre: Néstor Remberto Portillo Avelar
+Carnet: PA100721
+
+Enlace de video 1: https://ufgedu-my.sharepoint.com/:v:/g/personal/ia_pa100721_ufg_edu_sv/EQjXxzzKv2dBsuUmek7aLxUB-bcVoyKTWNtoUKdIVXnHAA?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=WNn47k
+Enlace de video 2: https://ufgedu-my.sharepoint.com/:v:/g/personal/ia_pa100721_ufg_edu_sv/ETYYb1qLwxhCgLU_s3gN5rkBdg23tRHNfSbC3hWSeUCInQ?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=nHQAmB
+Enlace de la app: https://app-65a12903-778d-44fc-b0e4-db6dbf474445.base44.app
+Credenciales: nportillo@oitechla.com - pa100721
+El documento: documento.pdf
+El diagrama: cloud.png

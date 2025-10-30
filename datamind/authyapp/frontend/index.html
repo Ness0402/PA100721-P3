@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Authyapp</title>
+<link rel="stylesheet" href="https://unpkg.com/@picocss/pico@2/css/pico.min.css">
+<link rel="stylesheet" href="https://unpkg.com/@picocss/pico@2/css/pico.min.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/@sweetalert2/theme-dark@5/dark.css" rel="stylesheet">
+<style>
+.swal2-toast .swal2-title,
+.swal2-toast .swal2-content {
+    color: #ffffff !important;
+}
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    background-color: #1d1515;
+  }
+  main {
+    text-align: center;
+    max-width: 400px;
+    width: 100%;
+    padding: 2rem;
+    background: rgb(27, 15, 15);
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  }
+  .qr {
+    width: 220px;
+    height: 220px;
+    margin: auto;
+  }
+  #inicio {
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    align-items:center;
+  }
+</style>
+</head>
+<body>
+<main>
+<h1>Authyapp Demo</h1>
+
+<section id="inicio">
+  <button onclick="show('registro')">Registrarse</button>
+  <button onclick="show('login')">Iniciar sesión</button>
+</section>
+
+<section id="registro" style="display:none">
+<h2>Registro</h2>
+<input id="reg_email" placeholder="Email">
+<input id="reg_password" type="password" placeholder="Contraseña">
+<div id="captcha_div_register" style="display:none;"></div>
+<button onclick="register()">Registrar</button>
+</section>
+
+<section id="activar" style="display:none">
+<h2>Activar 2FA</h2>
+<img id="qr" class="qr" style="display:none">
+<br>
+<input id="code1" placeholder="Código 1">
+<input id="code2" placeholder="Código 2">
+<button onclick="activate()">Activar</button>
+</section>
+
+<section id="login" style="display:none">
+<h2>Login</h2>
+<input id="log_email" placeholder="Email">
+<input id="log_pass" type="password" placeholder="Contraseña">
+<input id="log_code" placeholder="OTP">
+<div id="captcha_div_login" style="display:none;"></div>
+<button onclick="login()">Entrar</button>
+</section>
+
+<section id="protected" style="display:none">
+<h2>Zona Protegida</h2>
+<input id="chk_code" placeholder="Código a comprobar">
+<button onclick="checkCode()">Comprobar</button>
+</section>
+
+<script>
+const API="http://127.0.0.1:8001";
+let token="";
+let loggedEmail = "";
+
+function show(sec){
+  ["inicio","registro","activar","login","protected"].forEach(s=>document.getElementById(s).style.display="none");
+  document.getElementById(sec).style.display="block";
+}
+
+function notify(message, icon="info") {
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 2500,
+    icon: icon,
+    title: message
+  });
+}
+
+function showCaptcha(id) {
+  const div = document.getElementById(id);
+  if(!div) {
+    console.warn("Captcha no encontrado:", id);
+    return;
+  }
+
+  div.style.display = "block";
+
+  if(!div.dataset.rendered){
+    grecaptcha.render(id, {
+      sitekey: "6LdYyqwrAAAAANxO1gn-3_5ODM9ZWgDeKAvQRFAo"
+    });
+    div.dataset.rendered = "true";
+  }
+}
+
+async function register(){
+  const email = document.getElementById("reg_email").value;
+  const password = document.getElementById("reg_password").value;
+
+  let captchaToken;
+  const captchaDiv = document.getElementById("captcha_div_register");
+
+  if(captchaDiv.style.display !== "none"){
+    captchaToken = grecaptcha.getResponse();
+    if(!captchaToken){
+      notify("Por favor, completa el reCAPTCHA", "warning");
+      return;
+    }
+  }
+
+  Swal.fire({title:'Registrando...', didOpen:()=>Swal.showLoading(), showConfirmButton:false});
+
+  try {
+    const res = await fetch(API+"/register",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({email,password,captcha:captchaToken})
+    });
+
+    const data = await res.json();
+    Swal.close();
+
+    if(res.status === 429 && data.detail && data.detail.includes("captcha")){
+      showCaptcha('captcha_div_register');
+      notify(data.detail, "warning");
+      return;
+    } else if (res.status === 422 && data.detail.includes("contraseña")) {
+      notify(data.detail, "info");
+    } else {
+      notify(data.detail || data.message, res.ok ? "success" : "error");
+    }
+
+    if(res.ok && data.qr_data_url){
+      document.getElementById("qr").src = data.qr_data_url;
+      document.getElementById("qr").style.display = "block";
+      show("activar");
+    }
+
+  } catch (err) {
+    Swal.close();
+    notify("Error de conexión","error");
+  }
+}
+
+async function activate() {
+  const email = document.getElementById("reg_email").value;
+  const code1 = document.getElementById("code1").value;
+  const code2 = document.getElementById("code2").value;
+
+  Swal.fire({
+    title: 'Activando 2FA...',
+    didOpen: () => { Swal.showLoading() },
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    allowEnterKey: false,
+    showConfirmButton: false,
+    background: '#1b0f0f',
+    color: '#fff'
+  });
+
+  try {
+    const res = await fetch(API + "/activate_otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code1, code2 })
+    });
+
+    const data = await res.json();
+
+    Swal.close();
+
+    const msg = res.ok ? data.message : data.detail;
+    notify(msg, res.ok ? "success" : "error");
+
+    if (res.ok) show("login");
+  } catch (err) {
+    Swal.close();
+    notify("Error de conexión", "error");
+  }
+}
+
+async function login() {
+  const email = document.getElementById("log_email").value;
+  const password = document.getElementById("log_pass").value;
+  const code = document.getElementById("log_code").value;
+
+  let captchaToken = "";
+  const captchaDiv = document.getElementById("captcha_div_login");
+  if(captchaDiv && captchaDiv.style.display !== "none") {
+    captchaToken = grecaptcha.getResponse();
+  }
+
+  Swal.fire({
+    title: 'Iniciando sesión...',
+    didOpen: () => Swal.showLoading(),
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    allowEnterKey: false,
+    showConfirmButton: false
+  });
+
+  try {
+    const bodyData = {email, password, code};
+    if(captchaToken) bodyData.captcha_token = captchaToken;
+
+    const res = await fetch(API + "/login", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(bodyData)
+    });
+
+    let data = {};
+    const text = await res.text();
+    try { data = JSON.parse(text); } catch { data.detail = text || res.statusText; }
+
+    Swal.close();
+
+    if(res.status === 429){
+      showCaptcha('captcha_div_login');
+      notify(data.detail || "Demasiados intentos, resuelve el captcha", "warning");
+      return;
+    }
+
+    if(!res.ok){
+      notify(data.detail || "Error en el login", "error");
+      return;
+    }
+
+    notify(data.message || "Login correcto", "success");
+    token = data.access_token;
+    loggedEmail = email;
+    show("protected");
+
+  } catch(err) {
+    Swal.close();
+    console.error(err);
+    notify("Error de conexión o respuesta inválida", "error");
+  }
+}
+
+async function checkCode() {
+  const code = document.getElementById("chk_code").value;
+
+  Swal.fire({
+    title: 'Comprobando código...',
+    didOpen: () => { Swal.showLoading() },
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    allowEnterKey: false,
+    showConfirmButton: false,
+    background: '#1b0f0f',
+    color: '#fff'
+  });
+
+  try {
+    const res = await fetch(API + "/check_code?code=" + code + "&token=" + token);
+    const data = await res.json();
+
+    Swal.close();
+
+    notify(data.valid ? "Código válido" : "Código inválido", data.valid ? "success" : "error");
+  } catch (err) {
+    Swal.close();
+    notify("Error de conexión", "error");
+  }
+}
+
+</script>
+<script src="https://www.google.com/recaptcha/api.js" async defer></script>
+</main>
+</body>
+</html>
